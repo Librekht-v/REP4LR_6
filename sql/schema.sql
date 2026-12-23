@@ -1,20 +1,20 @@
-DROP TABLE IF EXISTS equipment_rentals, bookings, equipment, courses, coaches, members CASCADE;
+DROP TABLE IF EXISTS equipment_rentals, bookings, equipment, courses, instructors, members CASCADE;
 
 CREATE TABLE members (
     id SERIAL PRIMARY KEY,
     full_name TEXT NOT NULL CHECK (length(trim(full_name)) > 0),
-    phone TEXT NOT NULL,
+    phone_hash TEXT NOT NULL,
     email TEXT UNIQUE,
     handicap NUMERIC(4,1) NOT NULL DEFAULT 36.0 CHECK (handicap >= 0 AND handicap <= 54),
     reg_date DATE NOT NULL DEFAULT CURRENT_DATE
 );
 
-CREATE TABLE coaches (
+CREATE TABLE instructors (
     id SERIAL PRIMARY KEY,
     full_name TEXT NOT NULL CHECK (length(trim(full_name)) > 0),
     specialization TEXT NOT NULL,
     hire_date DATE NOT NULL,
-    phone TEXT
+    phone_hash TEXT
 );
 
 CREATE TABLE courses (
@@ -30,7 +30,7 @@ CREATE TABLE bookings (
     id SERIAL PRIMARY KEY,
     member_id INT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
     course_id INT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
-    coach_id INT REFERENCES coaches(id) ON DELETE SET NULL,
+    instructor_id INT REFERENCES instructors(id) ON DELETE SET NULL,
     play_date TIMESTAMP NOT NULL,
     players_count INT NOT NULL DEFAULT 1 CHECK (players_count BETWEEN 1 AND 4),
     UNIQUE (member_id, course_id, play_date)

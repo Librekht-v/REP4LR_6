@@ -3,7 +3,6 @@
 #include <map>
 #include <string>
 #include <vector>
-
 #include "config.h"
 #include "db.h"
 #include "loader.h"
@@ -24,9 +23,7 @@ size_t utf8Length(const string& s) {
 //добавление пробелов справа до нужной ширины
 string padRight(const string& s, size_t width) {
     size_t len = utf8Length(s);
-    if (len >= width) {
-        return s;
-    }
+    if (len >= width) return s;
     return s + string(width - len, ' ');
 }
 
@@ -46,7 +43,6 @@ void printTable(const pqxx::result& res) {
         cout << "Операция выполнена.\n";
         return;
     }
-
     vector<size_t> widths(cols, 0);
     for (int c = 0; c < cols; c++) {
         widths[c] = utf8Length(res.column_name(c));
@@ -81,9 +77,7 @@ void printTable(const pqxx::result& res) {
 //чтение строки с проверкой конца ввода
 bool readLine(const string& prompt, string& out) {
     cout << prompt;
-    if (!getline(cin, out)) {
-        return false;
-    }
+    if (!getline(cin, out)) return false;
     return true;
 }
 
@@ -92,7 +86,7 @@ void showTablesMenu(Database& db, map<string, string>& queries) {
     while (true) {
         cout << "\n--- Просмотр таблиц ---\n"
              << "1. Игроки (members)\n"
-             << "2. Тренеры (coaches)\n"
+             << "2. Инструкторы (instructors)\n"
              << "3. Гольф-поля (courses)\n"
              << "4. Бронирования (bookings)\n"
              << "5. Инвентарь (equipment)\n"
@@ -100,13 +94,11 @@ void showTablesMenu(Database& db, map<string, string>& queries) {
              << "0. Назад\n";
 
         string choice;
-        if (!readLine("Выберите таблицу: ", choice) || choice == "0") {
-            return;
-        }
+        if (!readLine("Выберите таблицу: ", choice) || choice == "0") return;
 
         string key;
         if (choice == "1") key = "ViewMembers";
-        else if (choice == "2") key = "ViewCoaches";
+        else if (choice == "2") key = "ViewInstructors";
         else if (choice == "3") key = "ViewCourses";
         else if (choice == "4") key = "ViewBookings";
         else if (choice == "5") key = "ViewEquipment";
@@ -115,7 +107,6 @@ void showTablesMenu(Database& db, map<string, string>& queries) {
             cout << "Неверный пункт меню.\n";
             continue;
         }
-
         try {
             printTable(db.runQuery(queries.at(key)));
         } catch (const pqxx::sql_error& e) {
@@ -140,15 +131,13 @@ void showCrudMenu(Database& db, map<string, string>& queries) {
              << "0. Назад\n";
 
         string choice;
-        if (!readLine("Выберите действие: ", choice) || choice == "0") {
-            return;
-        }
+        if (!readLine("Выберите действие: ", choice) || choice == "0") return;
 
         try {
             if (choice == "1") {
                 string name, phone, email, handicap;
-                if (!readLine("ФИО: ", name)) return;
-                if (!readLine("Телефон: ", phone)) return;
+                if (!readLine("Имя и фамилия: ", name)) return;
+                if (!readLine("Телефон (сохранится как SHA-256): ", phone)) return;
                 if (!readLine("Email (Enter если нет): ", email)) return;
                 if (!readLine("Гандикап (0..54): ", handicap)) return;
                 pqxx::params p;
@@ -172,16 +161,16 @@ void showCrudMenu(Database& db, map<string, string>& queries) {
                 p.append(id);
                 printTable(db.runParams(queries.at("DeleteMember"), p));
             } else if (choice == "4") {
-                string memberId, courseId, coachId, playDate, playersCount;
+                string memberId, courseId, instructorId, playDate, playersCount;
                 if (!readLine("ID игрока: ", memberId)) return;
                 if (!readLine("ID поля: ", courseId)) return;
-                if (!readLine("ID тренера (Enter если без тренера): ", coachId)) return;
-                if (!readLine("Дата и время (YYYY-MM-DD HH:MM): ", playDate)) return;
+                if (!readLine("ID инструктора (Enter если без инструктора): ", instructorId)) return;
+                if (!readLine("Дата и время (DD.MM.YYYY HH:MM): ", playDate)) return;
                 if (!readLine("Число игроков (1..4): ", playersCount)) return;
                 pqxx::params p;
                 p.append(memberId);
                 p.append(courseId);
-                p.append(coachId);
+                p.append(instructorId);
                 p.append(playDate);
                 p.append(playersCount);
                 printTable(db.runParams(queries.at("AddBooking"), p));
@@ -195,8 +184,8 @@ void showCrudMenu(Database& db, map<string, string>& queries) {
                 string memberId, equipId, rentalDate, plannedDate;
                 if (!readLine("ID игрока: ", memberId)) return;
                 if (!readLine("ID инвентаря: ", equipId)) return;
-                if (!readLine("Дата выдачи (YYYY-MM-DD): ", rentalDate)) return;
-                if (!readLine("Плановая дата возврата (YYYY-MM-DD): ", plannedDate)) return;
+                if (!readLine("Дата выдачи (DD.MM.YYYY): ", rentalDate)) return;
+                if (!readLine("Плановая дата возврата (DD.MM.YYYY): ", plannedDate)) return;
                 pqxx::params p;
                 p.append(memberId);
                 p.append(equipId);
@@ -206,7 +195,7 @@ void showCrudMenu(Database& db, map<string, string>& queries) {
             } else if (choice == "7") {
                 string id, actualDate;
                 if (!readLine("ID аренды: ", id)) return;
-                if (!readLine("Фактическая дата возврата (YYYY-MM-DD): ", actualDate)) return;
+                if (!readLine("Фактическая дата возврата (DD.MM.YYYY): ", actualDate)) return;
                 pqxx::params p;
                 p.append(actualDate);
                 p.append(id);
@@ -228,8 +217,8 @@ void runAnalyticalQuery(Database& db, map<string, string>& queries, int num, con
         if (num == 1) {
             string date = defaultDate;
             if (date.empty()) {
-                if (!readLine("Дата (YYYY-MM-DD, Enter для 2026-12-25): ", date)) return;
-                if (date.empty()) date = "2026-12-25";
+                if (!readLine("Дата (DD.MM.YYYY, Enter для 25.12.2026): ", date)) return;
+                if (date.empty()) date = "25.12.2026";
             }
             cout << "\n[1] Расписание игр на " << date << "\n";
             pqxx::params p;
@@ -242,8 +231,8 @@ void runAnalyticalQuery(Database& db, map<string, string>& queries, int num, con
             cout << "\n[3] Загруженность и выручка по полям\n";
             printTable(db.runQuery(queries.at("CourseLoadAndRevenue")));
         } else if (num == 4) {
-            cout << "\n[4] Топ-3 тренера по числу тренировок\n";
-            printTable(db.runQuery(queries.at("TopCoaches")));
+            cout << "\n[4] Топ-3 инструктора по числу тренировок\n";
+            printTable(db.runQuery(queries.at("TopInstructors")));
         } else if (num == 5) {
             cout << "\n[5] Инвентарь дороже средней цены аренды\n";
             printTable(db.runQuery(queries.at("ExpensiveEquipment")));
@@ -251,8 +240,8 @@ void runAnalyticalQuery(Database& db, map<string, string>& queries, int num, con
             cout << "\n[6] Игроки без бронирований\n";
             printTable(db.runQuery(queries.at("MembersWithoutBookings")));
         } else if (num == 7) {
-            cout << "\n[7] Тренеры без тренировок и игры без тренера\n";
-            printTable(db.runQuery(queries.at("CoachesBookingsMismatch")));
+            cout << "\n[7] Инструкторы без тренировок и игры без инструктора\n";
+            printTable(db.runQuery(queries.at("InstructorsBookingsMismatch")));
         } else if (num == 8) {
             cout << "\n[8] Единый список контактов клуба\n";
             printTable(db.runQuery(queries.at("UnifiedClubContacts")));
@@ -277,10 +266,10 @@ void showQueriesMenu(Database& db, map<string, string>& queries) {
              << "1. Расписание игр на выбранную дату\n"
              << "2. Текущие и просроченные аренды инвентаря\n"
              << "3. Загруженность и выручка по полям\n"
-             << "4. Топ-3 тренера по числу тренировок\n"
+             << "4. Топ-3 инструктора по числу тренировок\n"
              << "5. Инвентарь дороже средней цены аренды\n"
              << "6. Игроки без бронирований\n"
-             << "7. Тренеры без тренировок и игры без тренера\n"
+             << "7. Инструкторы без тренировок и игры без инструктора\n"
              << "8. Единый список контактов клуба\n"
              << "9. Популярность инвентаря\n"
              << "10. Топ-2 игрока на каждом поле\n"
@@ -288,17 +277,14 @@ void showQueriesMenu(Database& db, map<string, string>& queries) {
              << "0. Назад\n";
 
         string choice;
-        if (!readLine("Выберите запрос: ", choice) || choice == "0") {
-            return;
-        }
+        if (!readLine("Выберите запрос: ", choice) || choice == "0") return;
 
         if (choice == "11") {
             for (int i = 1; i <= 10; i++) {
-                runAnalyticalQuery(db, queries, i, "2026-12-25");
+                runAnalyticalQuery(db, queries, i, "25.12.2026");
             }
             continue;
         }
-
         int num = 0;
         try {
             num = stoi(choice);
@@ -319,29 +305,21 @@ int main() {
         map<string, string> queries = loadQueries("sql/queries.sql");
         Database db(buildConnString());
         cout << "Подключение к базе данных golf_club установлено.\n";
-
         while (true) {
             cout << "\n=== Гольф-клуб ===\n"
                  << "1. Просмотр таблиц\n"
                  << "2. Операции с данными\n"
                  << "3. Аналитические SQL-запросы\n"
                  << "0. Выход\n";
-
             string choice;
             if (!readLine("Выберите раздел: ", choice) || choice == "0") {
                 cout << "Выход из программы.\n";
                 break;
             }
-
-            if (choice == "1") {
-                showTablesMenu(db, queries);
-            } else if (choice == "2") {
-                showCrudMenu(db, queries);
-            } else if (choice == "3") {
-                showQueriesMenu(db, queries);
-            } else {
-                cout << "Неверный пункт меню.\n";
-            }
+            if (choice == "1") showTablesMenu(db, queries);
+            else if (choice == "2") showCrudMenu(db, queries);
+            else if (choice == "3") showQueriesMenu(db, queries);
+            else cout << "Неверный пункт меню.\n";
         }
     } catch (const exception& e) {
         cerr << "Критическая ошибка: " << e.what() << "\n";

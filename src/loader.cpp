@@ -1,8 +1,6 @@
 #include "loader.h"
-
 #include <fstream>
 #include <stdexcept>
-
 using namespace std;
 
 //удаление пробелов по краям строки
@@ -21,13 +19,9 @@ map<string, string> loadQueries(const string& path) {
     if (!file.is_open()) {
         throw runtime_error("Не удалось открыть файл запросов: " + path);
     }
-
     map<string, string> queries;
-    string currentName;
-    string currentSql;
-    string line;
+    string currentName, currentSql, line;
     const string marker = "-- name:";
-
     while (getline(file, line)) {
         string trimmed = trimSpaces(line);
         if (trimmed.rfind(marker, 0) == 0) {
@@ -44,7 +38,6 @@ map<string, string> loadQueries(const string& path) {
         }
         currentSql += line + "\n";
     }
-
     if (!currentName.empty()) {
         queries[currentName] = trimSpaces(currentSql);
     }

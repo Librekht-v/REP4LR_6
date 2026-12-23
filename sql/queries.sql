@@ -1,11 +1,14 @@
 -- name: ViewMembers
-SELECT id, full_name, phone, email, handicap, reg_date
+SELECT id, full_name, left(phone_hash, 16) || '...' AS phone_hash,
+       email, handicap, TO_CHAR(reg_date, 'DD.MM.YYYY') AS reg_date
 FROM members
 ORDER BY id;
 
--- name: ViewCoaches
-SELECT id, full_name, specialization, hire_date, phone
-FROM coaches
+-- name: ViewInstructors
+SELECT id, full_name, specialization,
+       TO_CHAR(hire_date, 'DD.MM.YYYY') AS hire_date,
+       CASE WHEN phone_hash IS NULL THEN NULL ELSE left(phone_hash, 16) || '...' END AS phone_hash
+FROM instructors
 ORDER BY id;
 
 -- name: ViewCourses
@@ -15,12 +18,12 @@ ORDER BY id;
 
 -- name: ViewBookings
 SELECT b.id, m.full_name AS member, c.name AS course,
-       COALESCE(co.full_name, 'Без тренера') AS coach,
-       b.play_date, b.players_count
+       COALESCE(i.full_name, 'Без инструктора') AS instructor,
+       TO_CHAR(b.play_date, 'DD.MM.YYYY HH24:MI') AS play_date, b.players_count
 FROM bookings b
 JOIN members m ON m.id = b.member_id
 JOIN courses c ON c.id = b.course_id
-LEFT JOIN coaches co ON co.id = b.coach_id
+LEFT JOIN instructors i ON i.id = b.instructor_id
 ORDER BY b.id;
 
 -- name: ViewEquipment
@@ -30,7 +33,9 @@ ORDER BY id;
 
 -- name: ViewRentals
 SELECT r.id, m.full_name AS member, e.name AS equipment,
-       r.rental_date, r.planned_return_date, r.actual_return_date
+       TO_CHAR(r.rental_date, 'DD.MM.YYYY') AS rental_date,
+       TO_CHAR(r.planned_return_date, 'DD.MM.YYYY') AS planned_return_date,
+       TO_CHAR(r.actual_return_date, 'DD.MM.YYYY') AS actual_return_date
 FROM equipment_rentals r
 JOIN members m ON m.id = r.member_id
 JOIN equipment e ON e.id = r.equipment_id
@@ -38,19 +43,23 @@ ORDER BY r.id;
 
 -- name: BookingsSchedule
 -- расписание игр на выбранную дату
-SELECT c.name AS course, b.play_date, m.full_name AS member,
-       COALESCE(co.full_name, 'Самостоятельно') AS coach, b.players_count
+SELECT c.name AS course,
+       TO_CHAR(b.play_date, 'DD.MM.YYYY HH24:MI') AS play_date,
+       m.full_name AS member,
+       COALESCE(i.full_name, 'Самостоятельно') AS instructor,
+       b.players_count
 FROM bookings b
 JOIN members m ON m.id = b.member_id
 JOIN courses c ON c.id = b.course_id
-LEFT JOIN coaches co ON co.id = b.coach_id
-WHERE b.play_date::date = $1
+LEFT JOIN instructors i ON i.id = b.instructor_id
+WHERE b.play_date::date = TO_DATE($1, 'DD.MM.YYYY')
 ORDER BY b.play_date;
 
 -- name: ActiveAndOverdueRentals
 -- текущие аренды инвентаря и статус возврата
 SELECT r.id, m.full_name AS member, e.name AS equipment,
-       r.rental_date, r.planned_return_date,
+       TO_CHAR(r.rental_date, 'DD.MM.YYYY') AS rental_date,
+       TO_CHAR(r.planned_return_date, 'DD.MM.YYYY') AS planned_return_date,
        CASE
            WHEN r.planned_return_date < CURRENT_DATE THEN 'Просрочено'
            ELSE 'В срок'
@@ -76,14 +85,14 @@ LEFT JOIN bookings b ON b.course_id = c.id
 GROUP BY c.id, c.name, c.holes_count
 ORDER BY revenue DESC;
 
--- name: TopCoaches
--- топ-3 тренера по числу тренировок
-SELECT co.full_name, COUNT(b.id) AS sessions
-FROM coaches co
-JOIN bookings b ON b.coach_id = co.id
-GROUP BY co.id, co.full_name
+-- name: TopInstructors
+-- топ-3 инструктора по числу тренировок
+SELECT i.full_name, COUNT(b.id) AS sessions
+FROM instructors i
+JOIN bookings b ON b.instructor_id = i.id
+GROUP BY i.id, i.full_name
 HAVING COUNT(b.id) >= 1
-ORDER BY sessions DESC, co.full_name
+ORDER BY sessions DESC, i.full_name
 LIMIT 3;
 
 -- name: ExpensiveEquipment
@@ -95,29 +104,32 @@ ORDER BY daily_price DESC;
 
 -- name: MembersWithoutBookings
 -- игроки, ни разу не бронировавшие поле
-SELECT m.full_name, m.phone, m.handicap
+SELECT m.full_name, left(m.phone_hash, 16) || '...' AS phone_hash, m.handicap
 FROM members m
 WHERE NOT EXISTS (
     SELECT 1 FROM bookings b WHERE b.member_id = m.id
 )
 ORDER BY m.full_name;
 
--- name: CoachesBookingsMismatch
--- тренеры без тренировок и игры без тренера
-SELECT co.full_name AS coach, c.name AS course, b.play_date
-FROM coaches co
-FULL OUTER JOIN bookings b ON b.coach_id = co.id
+-- name: InstructorsBookingsMismatch
+-- инструкторы без тренировок и игры без инструктора
+SELECT i.full_name AS instructor, c.name AS course,
+       TO_CHAR(b.play_date, 'DD.MM.YYYY HH24:MI') AS play_date
+FROM instructors i
+FULL OUTER JOIN bookings b ON b.instructor_id = i.id
 LEFT JOIN courses c ON c.id = b.course_id
-WHERE co.id IS NULL OR b.coach_id IS NULL
-ORDER BY co.full_name NULLS LAST, b.play_date;
+WHERE i.id IS NULL OR b.instructor_id IS NULL
+ORDER BY i.full_name NULLS LAST, b.play_date;
 
 -- name: UnifiedClubContacts
 -- единый список контактов клуба
-SELECT full_name, phone, 'Игрок' AS role
+SELECT full_name, left(phone_hash, 16) || '...' AS phone_hash, 'Игрок' AS role
 FROM members
 UNION
-SELECT full_name, phone, 'Тренер' AS role
-FROM coaches
+SELECT full_name,
+       CASE WHEN phone_hash IS NULL THEN NULL ELSE left(phone_hash, 16) || '...' END AS phone_hash,
+       'Инструктор' AS role
+FROM instructors
 ORDER BY full_name;
 
 -- name: EquipmentPopularity
@@ -155,9 +167,9 @@ WHERE ca.rn <= 2
 ORDER BY c.name, ca.rn;
 
 -- name: AddMember
-INSERT INTO members (full_name, phone, email, handicap)
-VALUES ($1, $2, NULLIF($3, ''), $4)
-RETURNING id, full_name;
+INSERT INTO members (full_name, phone_hash, email, handicap)
+VALUES ($1, encode(sha256(convert_to($2, 'UTF8')), 'hex'), NULLIF($3, ''), $4)
+RETURNING id, full_name, left(phone_hash, 16) || '...' AS phone_hash;
 
 -- name: UpdateMemberHandicap
 UPDATE members
@@ -171,8 +183,8 @@ WHERE id = $1
 RETURNING id, full_name;
 
 -- name: AddBooking
-INSERT INTO bookings (member_id, course_id, coach_id, play_date, players_count)
-VALUES ($1, $2, NULLIF($3, '')::int, $4, $5)
+INSERT INTO bookings (member_id, course_id, instructor_id, play_date, players_count)
+VALUES ($1, $2, NULLIF($3, '')::int, TO_TIMESTAMP($4, 'DD.MM.YYYY HH24:MI'), $5)
 RETURNING id;
 
 -- name: CancelBooking
@@ -182,11 +194,11 @@ RETURNING id;
 
 -- name: AddRental
 INSERT INTO equipment_rentals (member_id, equipment_id, rental_date, planned_return_date)
-VALUES ($1, $2, $3, $4)
+VALUES ($1, $2, TO_DATE($3, 'DD.MM.YYYY'), TO_DATE($4, 'DD.MM.YYYY'))
 RETURNING id;
 
 -- name: ReturnEquipment
 UPDATE equipment_rentals
-SET actual_return_date = $1
+SET actual_return_date = TO_DATE($1, 'DD.MM.YYYY')
 WHERE id = $2
-RETURNING id, actual_return_date;
+RETURNING id, TO_CHAR(actual_return_date, 'DD.MM.YYYY') AS actual_return_date;

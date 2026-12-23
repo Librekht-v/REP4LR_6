@@ -1,9 +1,7 @@
 #ifndef CONFIG_H
 #define CONFIG_H
-
 #include <cstdlib>
 #include <string>
-
 using namespace std;
 
 //сбор строки подключения из переменных окружения или значений по умолчанию
@@ -13,7 +11,6 @@ inline string buildConnString() {
     const char* dbname = getenv("PGDATABASE");
     const char* user = getenv("PGUSER");
     const char* password = getenv("PGPASSWORD");
-
     string conn = "host=";
     conn += host ? host : "localhost";
     conn += " port=";
