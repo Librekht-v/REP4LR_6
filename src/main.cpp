@@ -212,14 +212,12 @@ void showCrudMenu(Database& db, map<string, string>& queries) {
 }
 
 //выполнение одного аналитического запроса по номеру
-void runAnalyticalQuery(Database& db, map<string, string>& queries, int num, const string& defaultDate) {
+void runAnalyticalQuery(Database& db, map<string, string>& queries, int num) {
     try {
         if (num == 1) {
-            string date = defaultDate;
-            if (date.empty()) {
-                if (!readLine("Дата (DD.MM.YYYY, Enter для 25.12.2026): ", date)) return;
-                if (date.empty()) date = "25.12.2026";
-            }
+            string date;
+            if (!readLine("Дата (DD.MM.YYYY, Enter для 25.12.2026): ", date)) return;
+            if (date.empty()) date = "25.12.2026";
             cout << "\n[1] Расписание игр на " << date << "\n";
             pqxx::params p;
             p.append(date);
@@ -273,30 +271,23 @@ void showQueriesMenu(Database& db, map<string, string>& queries) {
              << "8. Единый список контактов клуба\n"
              << "9. Популярность инвентаря\n"
              << "10. Топ-2 игрока на каждом поле\n"
-             << "11. Выполнить все запросы\n"
              << "0. Назад\n";
 
         string choice;
         if (!readLine("Выберите запрос: ", choice) || choice == "0") return;
 
-        if (choice == "11") {
-            for (int i = 1; i <= 10; i++) {
-                runAnalyticalQuery(db, queries, i, "25.12.2026");
-            }
-            continue;
-        }
         int num = 0;
         try {
             num = stoi(choice);
         } catch (const exception&) {
-            cout << "Введите число от 0 до 11.\n";
+            cout << "Введите число от 0 до 10.\n";
             continue;
         }
         if (num < 1 || num > 10) {
             cout << "Неверный пункт меню.\n";
             continue;
         }
-        runAnalyticalQuery(db, queries, num, "");
+        runAnalyticalQuery(db, queries, num);
     }
 }
 
