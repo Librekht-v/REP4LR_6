@@ -3,7 +3,7 @@ DROP TABLE IF EXISTS equipment_rentals, bookings, equipment, courses, instructor
 CREATE TABLE members (
     id SERIAL PRIMARY KEY,
     full_name TEXT NOT NULL CHECK (length(trim(full_name)) > 0),
-    phone_hash TEXT NOT NULL,
+    phone TEXT NOT NULL,
     email TEXT UNIQUE,
     handicap NUMERIC(4,1) NOT NULL DEFAULT 36.0 CHECK (handicap >= 0 AND handicap <= 54),
     reg_date DATE NOT NULL DEFAULT CURRENT_DATE
@@ -14,7 +14,7 @@ CREATE TABLE instructors (
     full_name TEXT NOT NULL CHECK (length(trim(full_name)) > 0),
     specialization TEXT NOT NULL,
     hire_date DATE NOT NULL,
-    phone_hash TEXT
+    phone TEXT
 );
 
 CREATE TABLE courses (

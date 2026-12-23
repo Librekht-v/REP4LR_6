@@ -1,5 +1,5 @@
 -- name: ViewMembers
-SELECT id, full_name, left(phone_hash, 16) || '...' AS phone_hash,
+SELECT id, full_name, phone,
        email, handicap, TO_CHAR(reg_date, 'DD.MM.YYYY') AS reg_date
 FROM members
 ORDER BY id;
@@ -7,12 +7,12 @@ ORDER BY id;
 -- name: ViewInstructors
 SELECT id, full_name, specialization,
        TO_CHAR(hire_date, 'DD.MM.YYYY') AS hire_date,
-       CASE WHEN phone_hash IS NULL THEN NULL ELSE left(phone_hash, 16) || '...' END AS phone_hash
+       phone
 FROM instructors
 ORDER BY id;
 
 -- name: ViewCourses
-SELECT id, name, holes_count, par, difficulty, round_price
+SELECT id, name, holes_count, par, difficulty, '$' || round_price AS round_price
 FROM courses
 ORDER BY id;
 
@@ -27,7 +27,7 @@ LEFT JOIN instructors i ON i.id = b.instructor_id
 ORDER BY b.id;
 
 -- name: ViewEquipment
-SELECT id, name, category, daily_price, total_qty
+SELECT id, name, category, '$' || daily_price AS daily_price, total_qty
 FROM equipment
 ORDER BY id;
 
@@ -74,7 +74,7 @@ ORDER BY r.planned_return_date;
 -- загруженность и выручка по гольф-полям
 SELECT c.name AS course, c.holes_count,
        COUNT(b.id) AS bookings_count,
-       COALESCE(SUM(c.round_price * b.players_count), 0) AS revenue,
+       '$' || COALESCE(SUM(c.round_price * b.players_count), 0) AS revenue,
        CASE
            WHEN COUNT(b.id) >= 3 THEN 'Высокий спрос'
            WHEN COUNT(b.id) >= 1 THEN 'Средний спрос'
@@ -83,7 +83,7 @@ SELECT c.name AS course, c.holes_count,
 FROM courses c
 LEFT JOIN bookings b ON b.course_id = c.id
 GROUP BY c.id, c.name, c.holes_count
-ORDER BY revenue DESC;
+ORDER BY COALESCE(SUM(c.round_price * b.players_count), 0) DESC;
 
 -- name: TopInstructors
 -- топ-3 инструктора по числу тренировок
@@ -97,14 +97,14 @@ LIMIT 3;
 
 -- name: ExpensiveEquipment
 -- инвентарь дороже средней цены аренды
-SELECT name, category, daily_price
+SELECT name, category, '$' || daily_price AS daily_price
 FROM equipment
 WHERE daily_price > (SELECT AVG(daily_price) FROM equipment)
-ORDER BY daily_price DESC;
+ORDER BY equipment.daily_price DESC;
 
 -- name: MembersWithoutBookings
 -- игроки, ни разу не бронировавшие поле
-SELECT m.full_name, left(m.phone_hash, 16) || '...' AS phone_hash, m.handicap
+SELECT m.full_name, m.phone, m.handicap
 FROM members m
 WHERE NOT EXISTS (
     SELECT 1 FROM bookings b WHERE b.member_id = m.id
@@ -123,12 +123,10 @@ ORDER BY i.full_name NULLS LAST, b.play_date;
 
 -- name: UnifiedClubContacts
 -- единый список контактов клуба
-SELECT full_name, left(phone_hash, 16) || '...' AS phone_hash, 'Игрок' AS role
+SELECT full_name, phone, 'Игрок' AS role
 FROM members
 UNION
-SELECT full_name,
-       CASE WHEN phone_hash IS NULL THEN NULL ELSE left(phone_hash, 16) || '...' END AS phone_hash,
-       'Инструктор' AS role
+SELECT full_name, phone, 'Инструктор' AS role
 FROM instructors
 ORDER BY full_name;
 
@@ -167,9 +165,9 @@ WHERE ca.rn <= 2
 ORDER BY c.name, ca.rn;
 
 -- name: AddMember
-INSERT INTO members (full_name, phone_hash, email, handicap)
-VALUES ($1, encode(sha256(convert_to($2, 'UTF8')), 'hex'), NULLIF($3, ''), $4)
-RETURNING id, full_name, left(phone_hash, 16) || '...' AS phone_hash;
+INSERT INTO members (full_name, phone, email, handicap)
+VALUES ($1, $2, NULLIF($3, ''), $4)
+RETURNING id, full_name, phone;
 
 -- name: UpdateMemberHandicap
 UPDATE members

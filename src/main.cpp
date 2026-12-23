@@ -137,7 +137,7 @@ void showCrudMenu(Database& db, map<string, string>& queries) {
             if (choice == "1") {
                 string name, phone, email, handicap;
                 if (!readLine("Имя и фамилия: ", name)) return;
-                if (!readLine("Телефон (сохранится как SHA-256): ", phone)) return;
+                if (!readLine("Телефон (например +1-555-***-0199): ", phone)) return;
                 if (!readLine("Email (Enter если нет): ", email)) return;
                 if (!readLine("Гандикап (0..54): ", handicap)) return;
                 pqxx::params p;
